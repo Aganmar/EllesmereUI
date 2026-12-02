@@ -3504,34 +3504,36 @@ initFrame:SetScript("OnEvent", function(self)
         BuildKeybindButton(row._rightRegion)
         y = y - h
 
-        -- The Select Key, then the switch that needs it: the key is the
-        -- PREREQUISITE (a latched menu nothing can answer would be a trap), so
-        -- it binds first and is never gated, and Toggle Menu Open stays
-        -- disabled until a key exists. Together on one row because neither
-        -- does anything without the other.
+        -- Toggle Menu Open, then the key that answers a menu it keeps open.
+        -- The switch comes first and the Select key is greyed until it is on:
+        -- the key does nothing without the switch, and a key that looked live
+        -- while every menu was hold-and-release read as a broken feature. The
+        -- switch no longer waits for the key; a menu with the switch on and no
+        -- key still cannot latch (the press snippet needs both), so it stays
+        -- hold-and-release until a key is bound, and the switch says so.
         --
-        -- The key is one for the profile (Set) and the switch is per menu
-        -- (ASet): the gesture that picks an entry should mean the same thing
+        -- The switch is per menu (ASet) and the key is one for the profile
+        -- (Set): the gesture that picks an entry should mean the same thing
         -- whichever menu is up.
-        local function HasSelectKey()
-            local key = Cfg("confirmKey")
-            return type(key) == "string" and key ~= ""
-        end
+        local function ToggleOn() return ACfg("toggleMode") == true end
         row, h = W:DualRow(parent, y,
+            { type="toggle", text="Toggle Menu Open",
+              disabled=Disabled, disabledTooltip="the module",
+              tooltip="Keeps the menu open after you let go of its keybind. Choose with the Toggled Menu Select Action key.",
+              getValue=function() return ToggleOn() end,
+              -- RefreshPage as well as Refresh: the Select key beside this
+              -- takes its disabled state from the switch.
+              setValue=function(v) ASet("toggleMode", v); Refresh(); EllesmereUI:RefreshPage() end },
             -- A label half, like the keybind row above: the control underneath
             -- is the same bespoke listening button, attached after the row.
-            { type="label", text="Toggled Menu Select Action" },
-            { type="toggle", text="Toggle Menu Open",
-              disabled=function() return Disabled() or not HasSelectKey() end,
-              disabledTooltip="a Toggled Menu Select Action keybind",
-              tooltip="Keeps the menu open after you let go of its keybind.",
-              getValue=function() return ACfg("toggleMode") == true end,
-              setValue=function(v) ASet("toggleMode", v); Refresh() end })
-        BuildKeybindButton(row._leftRegion, {
+            { type="label", text="Toggled Menu Select Action" })
+        BuildKeybindButton(row._rightRegion, {
             intro = "Uses the entry you are pointing at while a menu is kept "
                 .. "open with Toggle Menu Open. One key shared by every menu, "
                 .. "claimed only while a menu is up -- a mouse button keeps "
                 .. "its normal use the rest of the time.",
+            disabled = function() return Cfg("enabled") ~= true or not ToggleOn() end,
+            disabledReason = "Toggle Menu Open",
             read = function()
                 local key = Cfg("confirmKey")
                 if type(key) ~= "string" or key == "" then return nil end
@@ -3539,12 +3541,9 @@ initFrame:SetScript("OnEvent", function(self)
             end,
             -- "" rather than nil for an unbind: the profile default is a string,
             -- and a nil would simply be re-merged from the defaults table.
-            -- RefreshPage as well as Refresh: Toggle Menu Open beside this
-            -- takes its disabled state from whether a key is bound.
             commit = function(chord)
                 Set("confirmKey", chord or "")
                 Refresh()
-                EllesmereUI:RefreshPage()
             end,
             -- A bare mouse button is the point of this one. See BuildKeybindButton.
             plainMouse = true,
@@ -3553,54 +3552,48 @@ initFrame:SetScript("OnEvent", function(self)
 
         -- Its opposite, and on a row of its own: nothing else belongs beside a
         -- cancel key. Escape already backs out of any menu and stays that way;
-        -- this is a second key for the hand that is holding the menu open and
-        -- is nowhere near Escape, which is the whole of the request behind it.
-        -- Shown only once the Select key exists: cancelling is a gesture of
-        -- the kept-open flow that key unlocks, so before it the row is noise.
-        -- The Select commit above already RefreshPage()s on bind/unbind, which
-        -- is what brings this row in and out. A cancelKey bound earlier stays
-        -- stored while hidden and returns with the row.
-        if HasSelectKey() then
-            row, h = W:DualRow(parent, y,
-                { type="label", text="Menu Cancel Action" }, { type="label", text="" })
-            BuildKeybindButton(row._leftRegion, {
-                intro = "Closes an open menu without using anything. Escape always "
-                    .. "does this as well. One key shared by every menu, claimed "
-                    .. "only while a menu is up -- a mouse button keeps its normal "
-                    .. "use the rest of the time.",
-                read = function()
-                    local key = Cfg("cancelKey")
-                    if type(key) ~= "string" or key == "" then return nil end
-                    return key
-                end,
-                commit = function(chord)
-                    -- A menu's own key would be taken over for as long as that menu
-                    -- was up, which is exactly the moment its release has to reach
-                    -- the menu -- so the menu could be opened and never closed. The
-                    -- Select key is refused for the reason the module gives at the
-                    -- binding itself: one chord, two meanings, and the wrong one
-                    -- wins.
-                    if chord then
-                        if chord == Cfg("confirmKey") then
-                            Complain("Quickdraw: that key is already the Toggled Menu Select Action.")
+        -- this is a second key for the hand that is holding the menu, which is
+        -- nowhere near Escape. Always shown: the press binds it for a held
+        -- menu as well as a kept-open one. A key bound earlier is kept.
+        row, h = W:DualRow(parent, y,
+            { type="label", text="Menu Cancel Action" }, { type="label", text="" })
+        BuildKeybindButton(row._leftRegion, {
+            intro = "Closes an open menu without using anything. Escape always "
+                .. "does this as well. One key shared by every menu, claimed "
+                .. "only while a menu is up -- a mouse button keeps its normal "
+                .. "use the rest of the time.",
+            read = function()
+                local key = Cfg("cancelKey")
+                if type(key) ~= "string" or key == "" then return nil end
+                return key
+            end,
+            commit = function(chord)
+                -- A menu's own key would be taken over for as long as that menu
+                -- was up, which is exactly the moment its release has to reach
+                -- the menu -- so the menu could be opened and never closed. The
+                -- Select key is refused for the reason the module gives at the
+                -- binding itself: one chord, two meanings, and the wrong one
+                -- wins.
+                if chord then
+                    if chord == Cfg("confirmKey") then
+                        Complain("Quickdraw: that key is already the Toggled Menu Select Action.")
+                        return
+                    end
+                    for i = 1, (Cfg("paletteCount") or 1) do
+                        if GetBindingKey(BINDING_PREFIX .. i) == chord then
+                            Complain("Quickdraw: that key opens a menu, so it cannot also close one.")
                             return
                         end
-                        for i = 1, (Cfg("paletteCount") or 1) do
-                            if GetBindingKey(BINDING_PREFIX .. i) == chord then
-                                Complain("Quickdraw: that key opens a menu, so it cannot also close one.")
-                                return
-                            end
-                        end
                     end
-                    Set("cancelKey", chord or "")
-                    Refresh()
-                end,
-                -- The same reason as the Select key: a bare mouse button is what
-                -- this is for.
-                plainMouse = true,
-            })
-            y = y - h
-        end
+                end
+                Set("cancelKey", chord or "")
+                Refresh()
+            end,
+            -- The same reason as the Select key: a bare mouse button is what
+            -- this is for.
+            plainMouse = true,
+        })
+        y = y - h
 
         y = y - BuildPreview(parent, y)
 
