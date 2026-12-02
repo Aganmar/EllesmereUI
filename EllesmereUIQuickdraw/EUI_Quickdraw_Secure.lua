@@ -301,6 +301,13 @@ local SNIPPET_PRE = [==[
                 cancel:SetBindingClick(true, "ESCAPE", self, "__CANCEL_BUTTON__")
             else
                 cancel:SetBindingClick(true, "ESCAPE", cancel, "LeftButton")
+                -- A held menu answers the Select key too: it fires the entry
+                -- pointed at and closes, without waiting for the menu key's
+                -- release. That release then finds the ownership stamp gone
+                -- (SNIPPET_POST) and fires nothing.
+                if confirm then
+                    cancel:SetBindingClick(true, confirm, self, "__CONFIRM_BUTTON__")
+                end
             end
             -- The user's own cancel key, on whichever of those two routes this
             -- open is using: a latched menu has no release to read a flag on,

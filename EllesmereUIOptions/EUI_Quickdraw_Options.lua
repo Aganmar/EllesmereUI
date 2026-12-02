@@ -3528,10 +3528,11 @@ initFrame:SetScript("OnEvent", function(self)
               getValue=function() return ACfg("toggleMode") == true end,
               setValue=function(v) ASet("toggleMode", v); Refresh() end })
         BuildKeybindButton(row._leftRegion, {
-            intro = "Uses the entry you are pointing at while a menu is kept "
-                .. "open with Toggle Menu Open. One key shared by every menu, "
-                .. "claimed only while a menu is up -- a mouse button keeps "
-                .. "its normal use the rest of the time.",
+            intro = "Uses the entry you are pointing at: while you hold a "
+                .. "menu's keybind, or while a menu is kept open with Toggle "
+                .. "Menu Open. One key shared by every menu, claimed only while "
+                .. "a menu is up -- a mouse button keeps its normal use the "
+                .. "rest of the time.",
             read = function()
                 local key = Cfg("confirmKey")
                 if type(key) ~= "string" or key == "" then return nil end
